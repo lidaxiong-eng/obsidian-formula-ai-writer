@@ -1,7 +1,7 @@
 {
   "name": "obsidian-formula-ai-writer",
-  "version": "1.0.2",
-  "description": "输入公式名称，用 AI 生成 LaTeX 公式并插入 Obsidian 笔记",
+  "version": "1.0.4",
+  "description": "\u8f93\u5165\u516c\u5f0f\u540d\u79f0\uff0c\u7528 AI \u751f\u6210 LaTeX \u516c\u5f0f\u5e76\u63d2\u5165 Obsidian \u7b14\u8bb0",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",

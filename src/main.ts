@@ -48,7 +48,7 @@ export default class FormulaAIPlugin extends Plugin {
 
   private open(force?: "inline" | "block"): void {
     if (!this.settings.apiKey) {
-      new Notice("Formula AI Writer：请先在设置里填写 API Key");
+      new Notice("请先在设置里填写 API Key");
     }
     const modal = new FormulaModal(this.app, this);
     if (force) modal.setFormat(force);
