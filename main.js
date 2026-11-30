@@ -1,4 +1,3 @@
-/* formula-ai-writer */
 "use strict";
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -47,6 +46,7 @@ var AIService = class {
     this.settings = settings;
   }
   async generate(query, format) {
+    var _a, _b, _c, _d, _e, _f, _g;
     const s = this.settings;
     if (!s.apiKey) throw new Error("\u672A\u586B\u5199 API Key");
     const userMsg = format === "block" ? `\u8BF7\u7ED9\u51FA\u8FD9\u4E2A\u516C\u5F0F\u7684 LaTeX \u4E3B\u4F53\uFF08\u9002\u5408\u72EC\u7ACB\u6210\u884C\u7684\u591A\u884C\u5C55\u793A\uFF09\uFF1A${query}` : `\u8BF7\u7ED9\u51FA\u8FD9\u4E2A\u516C\u5F0F\u7684 LaTeX \u4E3B\u4F53\uFF08\u9002\u5408\u884C\u5185\u5D4C\u5165\u7684\u7D27\u51D1\u5355\u884C\u5F62\u5F0F\uFF09\uFF1A${query}`;
@@ -69,23 +69,23 @@ var AIService = class {
       throw: false
     });
     if (res.status !== 200) {
-      let detail = res.text ?? "";
+      let detail = (_a = res.text) != null ? _a : "";
       try {
         const j = res.json;
-        if (j?.error?.message) detail = j.error.message;
-      } catch {
+        if ((_b = j == null ? void 0 : j.error) == null ? void 0 : _b.message) detail = j.error.message;
+      } catch (e) {
       }
       const safe = detail.replace(/sk-[A-Za-z0-9_-]{6,}/g, "sk-***").slice(0, 120);
       throw new Error(`\u8BF7\u6C42\u5931\u8D25\uFF08${res.status}\uFF09${safe ? "\uFF1A" + safe : "\uFF0C\u8BF7\u68C0\u67E5 Base URL\u3001\u6A21\u578B\u540D\u4E0E API Key"}`);
     }
-    const text = res.json?.choices?.[0]?.message?.content ?? "";
+    const text = (_g = (_f = (_e = (_d = (_c = res.json) == null ? void 0 : _c.choices) == null ? void 0 : _d[0]) == null ? void 0 : _e.message) == null ? void 0 : _f.content) != null ? _g : "";
     const cleaned = this.clean(text);
     if (!cleaned) throw new Error("\u6A21\u578B\u8FD4\u56DE\u4E86\u7A7A\u5185\u5BB9\uFF0C\u6362\u4E2A\u8BF4\u6CD5\u518D\u8BD5\u4E00\u6B21");
     return cleaned;
   }
   /** 剥掉模型自作主张加的定界符、代码块、解释文字 */
   clean(t) {
-    let s = (t ?? "").trim();
+    let s = (t != null ? t : "").trim();
     const fence = s.match(/^```[a-zA-Z]*\s*([\s\S]*?)\s*```$/);
     if (fence) s = fence[1].trim();
     s = s.replace(/^\$\$([\s\S]*)\$\$$/, "$1").replace(/^\$([\s\S]*)\$$/, "$1");
@@ -106,15 +106,45 @@ $$`;
 // src/modal.ts
 var FormulaModal = class extends import_obsidian2.Modal {
   constructor(app, plugin, preset = "") {
+    var _a;
     super(app);
     this.plugin = plugin;
     this.preset = preset;
     this.query = "";
     this.busy = false;
     this.lastResult = "";
+    /** 本次打开是否由「选中文字转公式」触发（有外部输入，不回填记忆） */
+    this.fromPreset = false;
     this.format = plugin.settings.defaultFormat;
-    this.query = preset;
-    this.format = preset.length > 24 ? "block" : plugin.settings.defaultFormat;
+    if (preset) {
+      this.fromPreset = true;
+      this.query = preset;
+      this.format = preset.length > 24 ? "block" : plugin.settings.defaultFormat;
+      return;
+    }
+    const mem = plugin.settings.rememberLast ? plugin.settings.lastMemory : null;
+    if (mem && mem.result) {
+      this.query = mem.query;
+      this.lastResult = mem.result;
+      this.format = (_a = mem.format) != null ? _a : plugin.settings.defaultFormat;
+    }
+  }
+  /** 记忆简介，如「上次：二次方程求根公式 · 3 分钟前」 */
+  memoryHint() {
+    const mem = this.plugin.settings.lastMemory;
+    if (!mem || !mem.result) return "";
+    const ago = this.ago(mem.at);
+    const q = mem.query.length > 18 ? mem.query.slice(0, 18) + "\u2026" : mem.query;
+    return `\u4E0A\u6B21\uFF1A${q}${ago ? " \xB7 " + ago : ""}`;
+  }
+  ago(at) {
+    if (!at) return "";
+    const m = Math.floor((Date.now() - at) / 6e4);
+    if (m < 1) return "\u521A\u521A";
+    if (m < 60) return `${m} \u5206\u949F\u524D`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h} \u5C0F\u65F6\u524D`;
+    return `${Math.floor(h / 24)} \u5929\u524D`;
   }
   onOpen() {
     const { contentEl } = this;
@@ -122,7 +152,6 @@ var FormulaModal = class extends import_obsidian2.Modal {
     new import_obsidian2.Setting(contentEl).setName("AI \u516C\u5F0F\u751F\u6210").setHeading();
     new import_obsidian2.Setting(contentEl).setName("\u516C\u5F0F\u540D\u79F0").setDesc("\u4F8B\u5982\uFF1A\u4E8C\u6B21\u65B9\u7A0B\u6C42\u6839\u516C\u5F0F / \u6B27\u62C9\u516C\u5F0F / \u8D1D\u53F6\u65AF\u5B9A\u7406 / \u6D1B\u4F26\u5179\u53D8\u6362").addText((t) => {
       t.setPlaceholder("\u8F93\u5165\u516C\u5F0F\u7684\u4E2D\u6587\u6216\u82F1\u6587\u540D\u2026").setValue(this.query).onChange((v) => this.query = v);
-      t.inputEl.addClass("formula-ai-input");
       t.inputEl.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && !e.isComposing) void this.run();
       });
@@ -139,6 +168,8 @@ var FormulaModal = class extends import_obsidian2.Modal {
     }).addButton(
       (b) => b.setButtonText("\u63D2\u5165\u5230\u5149\u6807\u5904").onClick(() => this.insert())
     ).addButton((b) => b.setButtonText("\u590D\u5236").onClick(() => void this.copy())).addExtraButton(
+      (b) => b.setIcon("trash").setTooltip("\u6E05\u7A7A\u8BB0\u5FC6").onClick(() => void this.forget())
+    ).addExtraButton(
       (b) => b.setIcon("cross").setTooltip("\u5173\u95ED").onClick(() => this.close())
     );
     new import_obsidian2.Setting(contentEl).setDesc(
@@ -147,7 +178,36 @@ var FormulaModal = class extends import_obsidian2.Modal {
     this.resultEl = contentEl.createDiv({
       cls: "formula-ai-result is-placeholder"
     });
-    this.resultEl.setText("\u7ED3\u679C\u5C06\u663E\u793A\u5728\u8FD9\u91CC");
+    if (this.lastResult) {
+      this.paint();
+    } else {
+      const hint = this.fromPreset ? "" : this.memoryHint();
+      this.resultEl.setText(hint ? `\u7ED3\u679C\u5C06\u663E\u793A\u5728\u8FD9\u91CC\uFF08${hint}\uFF09` : "\u7ED3\u679C\u5C06\u663E\u793A\u5728\u8FD9\u91CC");
+    }
+  }
+  /** 把当前公式名与结果写回插件设置并落盘，供下次打开回填 */
+  async remember() {
+    if (!this.plugin.settings.rememberLast) return;
+    if (this.fromPreset) return;
+    const q = this.query.trim();
+    if (!q || !this.lastResult) return;
+    this.plugin.settings.lastMemory = {
+      query: q,
+      result: this.lastResult,
+      format: this.format,
+      at: Date.now()
+    };
+    await this.plugin.saveSettings();
+  }
+  /** 清空记忆（按钮调用） */
+  async forget() {
+    this.plugin.settings.lastMemory = null;
+    await this.plugin.saveSettings();
+    this.lastResult = "";
+    this.resultEl.removeClass("is-error");
+    this.resultEl.addClass("is-placeholder");
+    this.resultEl.setText("\u5DF2\u6E05\u7A7A\uFF0C\u7ED3\u679C\u5C06\u663E\u793A\u5728\u8FD9\u91CC");
+    new import_obsidian2.Notice("\u5DF2\u6E05\u7A7A\u4E0A\u4E00\u6B21\u7684\u8BB0\u5FC6");
   }
   /** 供命令强制指定形式（在 open 之前调用） */
   setFormat(f) {
@@ -172,6 +232,7 @@ var FormulaModal = class extends import_obsidian2.Modal {
     try {
       this.lastResult = await this.plugin.ai.generate(q, this.format);
       this.paint();
+      await this.remember();
     } catch (e) {
       this.resultEl.addClass("is-error");
       this.resultEl.setText(`\u751F\u6210\u5931\u8D25\uFF1A${e.message}`);
@@ -223,7 +284,7 @@ $$
     try {
       await navigator.clipboard.writeText(text);
       new import_obsidian2.Notice("\u5DF2\u590D\u5236\u5230\u526A\u8D34\u677F");
-    } catch {
+    } catch (e) {
       this.resultEl.addClass("is-error");
       this.resultEl.setText("\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u9009\u4E2D\u4E0A\u65B9\u4EE3\u7801\u590D\u5236");
     }
@@ -231,7 +292,6 @@ $$
   onClose() {
     if (this.busy) new import_obsidian2.Notice("\u8BF7\u6C42\u4ECD\u5728\u8FDB\u884C\uFF0C\u53EF\u5728\u63A7\u5236\u53F0\u67E5\u770B\u7ED3\u679C");
     this.contentEl.empty();
-    this.lastResult = "";
   }
 };
 
@@ -242,7 +302,9 @@ var DEFAULT_SETTINGS = {
   baseUrl: "https://api.openai.com/v1",
   model: "gpt-4o-mini",
   defaultFormat: "inline",
-  temperature: 0.2
+  temperature: 0.2,
+  rememberLast: true,
+  lastMemory: null
 };
 var FormulaSettingTab = class extends import_obsidian3.PluginSettingTab {
   constructor(app, plugin) {
@@ -252,15 +314,13 @@ var FormulaSettingTab = class extends import_obsidian3.PluginSettingTab {
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    new import_obsidian3.Setting(containerEl).setName("\u63A5\u53E3\u914D\u7F6E").setHeading();
     new import_obsidian3.Setting(containerEl).setName("API Key").setDesc("\u4EE5 sk- \u5F00\u5934\u7684\u5BC6\u94A5\uFF0C\u4EC5\u4FDD\u5B58\u5728\u672C\u673A\u6B64\u5E93\u7684\u914D\u7F6E\u6587\u4EF6\u4E2D\u3002").addText((t) => {
       t.setPlaceholder("sk-\u2026").setValue(this.plugin.settings.apiKey).onChange(async (v) => {
         this.plugin.settings.apiKey = v.trim();
         await this.plugin.saveSettings();
       });
-      t.inputEl.type = "text";
+      t.inputEl.type = "password";
       t.inputEl.autocomplete = "off";
-      t.inputEl.addClass("formula-ai-key formula-ai-input");
     });
     new import_obsidian3.Setting(containerEl).setName("Base URL").setDesc("\u4EFB\u4F55 OpenAI \u517C\u5BB9\u7AEF\u70B9\u3002\u586B\u5230 /v1 \u4E3A\u6B62\uFF0C\u4E0D\u8981\u5E26 /chat/completions\u3002").addText((t) => {
       t.setPlaceholder("https://api.openai.com/v1").setValue(this.plugin.settings.baseUrl).onChange(async (v) => {
@@ -283,6 +343,15 @@ var FormulaSettingTab = class extends import_obsidian3.PluginSettingTab {
     new import_obsidian3.Setting(containerEl).setName("\u6E29\u5EA6").setDesc("\u8D8A\u4F4E\u8D8A\u7A33\u5B9A\uFF0C\u516C\u5F0F\u8BC6\u522B\u5EFA\u8BAE 0\uFF5E0.3\u3002").addSlider(
       (s) => s.setLimits(0, 1, 0.05).setValue(this.plugin.settings.temperature).onChange(async (v) => {
         this.plugin.settings.temperature = v;
+        await this.plugin.saveSettings();
+      })
+    );
+    new import_obsidian3.Setting(containerEl).setName("\u8BB0\u5FC6\u4E0A\u4E00\u6B21\u7ED3\u679C").setDesc(
+      "\u5F00\u542F\u540E\uFF0C\u91CD\u65B0\u6253\u5F00\u751F\u6210\u5668\u4F1A\u81EA\u52A8\u586B\u56DE\u4E0A\u6B21\u7684\u516C\u5F0F\u540D\u79F0\u4E0E\u751F\u6210\u7ED3\u679C\uFF0C\u53EF\u76F4\u63A5\u6539\u5B57\u91CD\u751F\u6210\u6216\u518D\u6B21\u63D2\u5165\uFF1B\u5173\u95ED\u5219\u6BCF\u6B21\u4ECE\u7A7A\u767D\u5F00\u59CB\u3002"
+    ).addToggle(
+      (tg) => tg.setValue(this.plugin.settings.rememberLast).onChange(async (v) => {
+        this.plugin.settings.rememberLast = v;
+        if (!v) this.plugin.settings.lastMemory = null;
         await this.plugin.saveSettings();
       })
     );

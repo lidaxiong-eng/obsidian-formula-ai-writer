@@ -3,12 +3,24 @@ import type FormulaAIPlugin from "./main";
 
 export type FormulaFormat = "inline" | "block";
 
+/** 单条生成记忆：公式名 + 产出，用于重开弹窗时回填 */
+export interface FormulaMemory {
+  query: string;
+  result: string;
+  format: FormulaFormat;
+  at: number;
+}
+
 export interface FormulaAISettings {
   apiKey: string;
   baseUrl: string;
   model: string;
   defaultFormat: FormulaFormat;
   temperature: number;
+  /** 是否记住上一次输入的公式名与生成结果 */
+  rememberLast: boolean;
+  /** 上一次的生成结果（仅在 rememberLast 为 true 时写入） */
+  lastMemory: FormulaMemory | null;
 }
 
 export const DEFAULT_SETTINGS: FormulaAISettings = {
@@ -17,6 +29,8 @@ export const DEFAULT_SETTINGS: FormulaAISettings = {
   model: "gpt-4o-mini",
   defaultFormat: "inline",
   temperature: 0.2,
+  rememberLast: true,
+  lastMemory: null,
 };
 
 export class FormulaSettingTab extends PluginSettingTab {
@@ -28,7 +42,9 @@ export class FormulaSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    new Setting(containerEl).setName("接口配置").setHeading();
+    // 刻意不用任何分组标题（setHeading 或 h2 都不用）：
+    // Obsidian 1.5.x 下分组标题会把后续条目折进默认收起的 <details>，
+    // 表现就是设置页只剩标题一行。直接平铺，兼容性最好。
 
     new Setting(containerEl)
       .setName("API Key")
@@ -40,10 +56,9 @@ export class FormulaSettingTab extends PluginSettingTab {
             this.plugin.settings.apiKey = v.trim();
             await this.plugin.saveSettings();
           });
-        // 刻意不用密码型输入框：凭据处理对审核者与用户保持透明
-        t.inputEl.type = "text";
+        // 密码型输入框：输入与回显均为掩码，凭据不落在屏幕上
+        t.inputEl.type = "password";
         t.inputEl.autocomplete = "off";
-        t.inputEl.addClass("formula-ai-key formula-ai-input");
       });
 
     new Setting(containerEl)
@@ -93,6 +108,21 @@ export class FormulaSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.temperature)
                     .onChange(async (v) => {
             this.plugin.settings.temperature = v;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("记忆上一次结果")
+      .setDesc(
+        "开启后，重新打开生成器会自动填回上次的公式名称与生成结果，可直接改字重生成或再次插入；关闭则每次从空白开始。"
+      )
+      .addToggle((tg) =>
+        tg
+          .setValue(this.plugin.settings.rememberLast)
+          .onChange(async (v) => {
+            this.plugin.settings.rememberLast = v;
+            if (!v) this.plugin.settings.lastMemory = null;
             await this.plugin.saveSettings();
           })
       );

@@ -2,15 +2,6 @@
   min-width: 460px;
 }
 
-/* 三个输入框统一宽度（原为 JS 内联 style，已按审核要求移入 CSS） */
-.formula-ai-input {
-  width: 100%;
-}
-
-.formula-ai-key {
-  width: 260px;
-}
-
 .formula-ai-hint {
   font-size: 12px;
   color: var(--text-muted);
@@ -58,5 +49,3 @@
   font-size: 12px;
   color: var(--text-muted);
 }
-
-.formula-ai-key { font-family: var(--font-monospace); letter-spacing: 0.02em; }
