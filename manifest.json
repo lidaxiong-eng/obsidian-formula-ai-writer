@@ -1,6 +1,6 @@
 {
-  "id": "formula-ai-writer-latex",
-  "name": "Formula AI Writer (LaTeX)",
+  "id": "formula-ai-writer",
+  "name": "Formula AI Writer",
   "version": "1.1.4",
   "minAppVersion": "1.6.0",
   "description": "Describe a formula in plain words and get ready-to-paste LaTeX. Insert inline or as a block at your cursor, with a model and temperature you choose.",
